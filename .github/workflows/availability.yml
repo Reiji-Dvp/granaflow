@@ -1,0 +1,22 @@
+name: Disponibilidade GranaFlow
+on:
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verificar site e API sem consultar registros financeiros
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 20 --retry 2 https://grana-flow.netlify.app/ -o site.html
+          grep -q 'GranaFlow' site.html
+          curl -fsS --max-time 20 --retry 2 https://grana-flow.netlify.app/js/auth.js -o auth.js
+          key=$(sed -n "s/^const SUPA_KEY *= *'\([^']*\)'.*/\1/p" auth.js)
+          test -n "$key"
+          curl -fsS --max-time 20 --retry 2 -H "apikey: $key" 'https://saejfluuyezuynrfnraa.supabase.co/rest/v1/categories?select=id&limit=0' -o health.json
+          python3 -c 'import json; assert json.load(open("health.json")) == []'
