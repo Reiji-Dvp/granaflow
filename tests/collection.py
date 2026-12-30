@@ -29,3 +29,19 @@ with sync_playwright() as e:
  assert [t['id'] for t in db['transactions'] if t.get('group_id')==50]==[1]
  print('PASS filtered receipts, protected installments and synced future deletion')
 
+
+ dbrows=[dict(fixture(i),status='pending') for i in range(20,24)]
+ dbrows[2]['category']='Casa'
+ dbrows[3].update(due_date=month+'-10',notes='Cartão · Teste\nCompra '+month+'-01 · Fecha '+month+'-05')
+ ev("async rows=>{await DB.write(rows.map(t=>({table:'transactions',action:'insert',data:supaRowToLocal(t)})));await renderExtrato()}",dbrows)
+ p.select_option('#filter-cat','Alimentação')
+ p.wait_for_function("document.querySelector('#ext-confirm-all').textContent.includes('(2)')")
+ ev("window.confirm=()=>false")
+ p.click('#ext-confirm-all')
+ assert ev("DB.get('transactions',20).then(t=>t.status)")=='pending'
+ ev("window.confirm=()=>true")
+ with p.expect_response(lambda r:'/rpc/gf_commit' in r.url) as response:
+  p.click('#ext-confirm-all')
+ assert response.value.ok
+ assert [t['status'] for t in db['transactions'] if 20<=t['id']<=23]==['confirmed','confirmed','pending','pending']
+ print('PASS bulk confirmation, cancellation, filter and invoice exclusion')

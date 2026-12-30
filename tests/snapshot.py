@@ -40,7 +40,6 @@ with sync_playwright() as engine:
      throw Error('Backup coverage mismatch');
    return (await DB.getAll('transactions')).map(t=>[t.id,t.date,t.amount,t.status,t.group_id]);
   }""",[uid,profile.get("name")])
-  print('Review count',page.locator('#receipt-review button[onclick^="openEditModal"]').count())
   assert not errors
   assert sorted(data)==sorted([x['id'],x['date'],x['amount'],x['status'],x['group_id']] for x in db['transactions'])
   count+=len(data)

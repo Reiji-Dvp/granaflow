@@ -320,7 +320,6 @@
       <div id="alert-banner-wrap"></div>
       <div class="balance-panel" id="kpi-grid"></div>
       <div id="confirm-section"></div>
-      <div id="receipt-review"></div>
       <div class="ledger-grid">
         <section class="card recent">
           <header><h3>Últimos lançamentos</h3>
@@ -453,6 +452,9 @@
         </select>
         <select id="filter-cat" onchange="resetExtPage();renderExtrato()"><option value="">Todas as categorias</option></select>
         <select id="filter-ben" onchange="resetExtPage();renderExtrato()"><option value="">Todos os beneficiários</option><option value="__pessoal__">Pessoal</option></select>
+      </div>
+      <div id="ext-bulk" style="text-align:right;margin-bottom:12px" hidden>
+        <button id="ext-confirm-all" class="btn btn-secondary btn-sm" type="button"></button>
       </div>
       <div class="table-wrap statement-grid">
         <table>

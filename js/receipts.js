@@ -114,24 +114,14 @@ function roundingKey(r){
 async function prepareSummary(ledger){
   ledger.cycle=await DB.getSetting('cycle',{});
   const keys=new Set(await DB.getSetting('rounding',[]));
-  ledger.rounded=ledger.unused.filter(r=>keys.has(roundingKey(r)));
+  // Preserve previously acknowledged differences without changing financial records.
   ledger.unused=ledger.unused.filter(r=>!keys.has(roundingKey(r)));
-}
-async function toggleRounding(id,expected,undo=false){
-  const ledger=await currentLedger();
-  const r=ledger.unused.find(x=>x.tx.id===id);
-  if(!r||roundingKey(r)!==expected||r.left>100||r.left>=cents(r.tx.amount))return toast('Confira o recebimento atualizado.','warning');
-  if(!confirm(`${undo?'Desfazer':'Confirmar'} arredondamento de ${money(r.left)} para ${r.person} em ${moLabel(r.ref)} (#${id})? Apenas neste dispositivo. O caixa não muda.`))return;
-  const keys=new Set(await DB.getSetting('rounding',[]));
-  if(undo)keys.delete(expected);else keys.add(expected);
-  await DB.setSetting('rounding',[...keys]);
-  await renderDashboard();
 }
 function renderResumo(txs,ledger,containerId,period){
   const host=document.getElementById(containerId);
   const selected=host.querySelector('[aria-pressed=true]')?.dataset.group||'person';
   const rows=txs.map(t=>ledger.expenses.get(t.id)).filter(Boolean);
-  const extra=ledger.unused.filter(r=>r.ref===period);
+  const extra=containerId==='resumo-ext'?ledger.unused.filter(r=>r.ref===period):[];
   const credits=ledger.credits.filter(r=>r.ref===period&&rows.some(x=>canonical(x.person)===canonical(r.person)));
   if(!rows.length&&!extra.length){host.replaceChildren();return}
   const button=(person,category,open)=>{

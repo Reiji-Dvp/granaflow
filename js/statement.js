@@ -13,7 +13,9 @@ function changeMo(dir) {
 async function renderExtrato() {
   if(!curYM) curYM = ym(today());
   document.getElementById('ext-mo-label').textContent = moLabel(curYM);
-  const all  = await withPurchaseDates(await DB.getAll('transactions'));
+  const uid=DB.owner, period=curYM;
+  const snapshot=await DB.getAll('transactions');
+  const all=await withPurchaseDates(snapshot);
   const owner=await ownerName();
   const ledger=buildLedger(all,owner);
   await prepareSummary(ledger);
@@ -40,6 +42,8 @@ async function renderExtrato() {
 
   const tbody = document.getElementById('ext-tbody');
   const loadMoreWrap = document.getElementById('ext-load-more-wrap');
+  const bulk=document.getElementById('ext-bulk');
+  bulk.hidden=true;
   if(!txs.length) {
     tbody.innerHTML=`<tr><td colspan="7" style="text-align:center;padding:44px;color:var(--text-muted)">Nenhuma transação encontrada.</td></tr>`;
     ['ext-tfoot','totals-bar','resumo-ext'].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=''; });
@@ -51,6 +55,37 @@ async function renderExtrato() {
   // but only the first extPageSize rows are rendered in the table.
   const fullTxs  = txs;
   const visibleTxs = fullTxs.slice(0, extPageSize);
+
+  const eligible=txs.filter(t=>t.status==='pending'&&t.type==='expense'&&!billInfo(t));
+  if(eligible.length){
+    const button=document.getElementById('ext-confirm-all');
+    const sum=money(eligible.reduce((n,t)=>n+cents(t.amount),0));
+    const ids=new Set(eligible.map(t=>t.id));
+    button.disabled=false;
+    bulk.hidden=false;
+    button.textContent=`Confirmar todas (${ids.size}) · ${sum}`;
+    button.onclick=async()=>{
+      const more=eligible.some(t=>!visibleTxs.includes(t));
+      const message=`Confirmar ${ids.size} despesa(s) de ${moLabel(period)} no total de ${sum}?
+
+Inclui todas as pendências dos filtros atuais${more?', inclusive as que aparecem ao carregar mais':''}. Faturas de cartão ficam de fora.`;
+      if(button.disabled||!confirm(message))return;
+      button.disabled=true;
+      try{
+        assertOwner(uid);
+        if(period!==curYM||[fType,fCat,fBen].some((v,i)=>v!==document.getElementById(['filter-type','filter-cat','filter-ben'][i]).value))throw Error('Filtros alterados');
+        const changes=snapshot.filter(t=>ids.has(t.id)).map(t=>({
+          table:'transactions',action:'update',data:{...t,status:'confirmed'}
+        }));
+        await DB.write(changes,live=>JSON.stringify(live)===JSON.stringify(snapshot));
+        toast('Despesas confirmadas.','success');
+      }catch{
+        toast('Não foi possível confirmar. Confira o extrato atualizado.','warning');
+      }finally{
+        if(DB.owner===uid){await updatePendingBadge();await renderExtrato()}
+      }
+    };
+  }
 
   const chip = name => categoryLabel(name,catMap[name]);
   const instLabel = t => {

@@ -40,18 +40,9 @@ with sync_playwright() as engine:
  assert '10/01/2027' in ev("calendarLabel('2026-12',{close:28,due:10})")
  assert ev("calendarLabel('2026-12',{})")==''
  ev("async()=>{await DB.add('transactions',{date:today(),description:receiptDescription('Dan','',null,ym(today())),beneficiary:'Dan',type:'income',amount:100.15,status:'confirmed',category:'Recebimento',purchase_type:'cash'});await renderDashboard()}")
- btn='#receipt-review button[onclick^="toggleRounding"]'
- ev("document.querySelector('#receipt-review details').open=true")
- page.click(btn)
+ assert not page.locator('#receipt-review, [onclick*="toggleRounding"]').count()
  assert not ev("DB.getSetting('rounding',[])")
  ev("window.confirm=()=>true")
- page.click(btn)
- page.wait_for_function("document.querySelector('#receipt-review').textContent.includes('Desfazer')")
- assert len(ev("DB.getSetting('rounding',[])"))==1
- ev("document.querySelector('#receipt-review details').open=true")
- page.click(btn)
- page.wait_for_function("document.querySelector('#receipt-review').textContent.includes('Confirmar arredondamento')")
- assert not ev("DB.getSetting('rounding',[])")
  ev('''async()=>{for(const [id,amount] of [[91001,350.60],[91002,685.78]]){
  await DB.add('transactions',{id,date:today(),type:'expense',purchase_type:'cash',status:'confirmed',
  category:'Empréstimo',beneficiary:'Teste parcelas',amount})}
