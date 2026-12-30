@@ -1,70 +1,50 @@
-// ═══════════════════════════════════════════════════════════════
-// GranaFlow — Service Worker
-// Cache-first strategy para funcionamento offline completo
-// ═══════════════════════════════════════════════════════════════
-
-const CACHE_NAME = 'granaflow-v2.5a';
-const CACHE_URLS = [
-  './index.html',
-  './manifest.json',
-  'https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap',
-  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js'
-];
-
-// ── Install: cache all core assets ───────────────────────────────────────────
-self.addEventListener('install', event => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      console.log('[SW] Caching core assets');
-      // Cache what's available, skip failures (e.g. CDN fonts offline)
-      return Promise.allSettled(
-        CACHE_URLS.map(url => cache.add(url).catch(() => console.warn('[SW] Could not cache:', url)))
-      );
-    }).then(() => self.skipWaiting())
-  );
+// Change the release ID whenever a file in the app shell changes.
+const CACHE_NAME='granaflow-v5.3.1-2';
+const CORE=['index.html','manifest.json','icon-192.png','icon-512.png',
+  'css/app.css','css/finance.css',
+'css/ledger.css','vendor/dm-sans.woff2','vendor/syne.woff2',
+  'vendor/supabase.js',...['database','sync','libraries','auth','appearance','utils',
+  'navigation','cards','vault','transactions','receipts','overview','dashboard','statement','finance','profile','exports',
+  'settings','app'].map(name=>'js/'+name+'.js')];
+const REPORTS=['jspdf.umd.min.js','jspdf.plugin.autotable.min.js','jszip.min.js','xlsx.full.min.js']
+  .map(file=>'vendor/'+file);
+const scope=self.registration.scope;
+const paths=new Set([...CORE,...REPORTS].map(file=>new URL(file,scope).href));
+self.addEventListener('install',event=>{
+  // Wait for older tabs to close before replacing their shell.
+  event.waitUntil(caches.open(CACHE_NAME).then(cache=>
+    cache.addAll(CORE.map(file=>new Request(new URL(file,scope),{cache:'reload'})))));
+});
+self.addEventListener('activate',event=>{
+  event.waitUntil((async()=>{
+    const keys=await caches.keys();
+    await Promise.all(keys.filter(k=>k.startsWith('granaflow-v')&&k!==CACHE_NAME).map(k=>caches.delete(k)));
+    await self.clients.claim();
+    // Keep reports available offline without executing them at launch.
+    const cache=await caches.open(CACHE_NAME);
+    await Promise.allSettled(REPORTS.map(file=>cache.add(new URL(file,scope))));
+  })());
+});
+self.addEventListener('fetch',event=>{
+  const request=event.request;
+  if(request.method!=='GET')return;
+  const url=new URL(request.url);
+  if(url.origin!==self.location.origin)return;
+  const home=new URL('index.html',scope).href;
+  const key=request.mode==='navigate' && [scope,home].includes(url.origin+url.pathname)?home:url.href;
+  if(!paths.has(key))return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    const hit=await cache.match(key);
+    if(hit)return hit;
+    try{
+      const response=await fetch(key);
+      if(response.ok)await cache.put(key,response.clone()).catch(()=>{});
+      return response;
+    }catch{return new Response('Recurso indisponível offline',{status:503})}
+  })());
 });
 
-// ── Activate: remove old caches ───────────────────────────────────────────────
-self.addEventListener('activate', event => {
-  event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(
-        keys
-          .filter(key => key !== CACHE_NAME)
-          .map(key => { console.log('[SW] Deleting old cache:', key); return caches.delete(key); })
-      )
-    ).then(() => self.clients.claim())
-  );
-});
-
-// ── Fetch: cache-first, fallback to network ───────────────────────────────────
-self.addEventListener('fetch', event => {
-  // Only handle GET requests
-  if(event.request.method !== 'GET') return;
-
-  // Skip non-http requests (chrome-extension etc)
-  if(!event.request.url.startsWith('http')) return;
-
-  event.respondWith(
-    caches.match(event.request).then(cached => {
-      if(cached) return cached;
-
-      // Not in cache — fetch from network and cache the response
-      return fetch(event.request).then(response => {
-        if(!response || response.status !== 200 || response.type === 'opaque') {
-          return response;
-        }
-        const toCache = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(event.request, toCache));
-        return response;
-      }).catch(() => {
-        // Offline and not cached — return index.html as fallback
-        if(event.request.destination === 'document') {
-          return caches.match('./index.html');
-        }
-      });
-    })
-  );
+self.addEventListener('message',event=>{
+  if(event.data==='ACTIVATE_UPDATE')event.waitUntil(self.skipWaiting());
 });
