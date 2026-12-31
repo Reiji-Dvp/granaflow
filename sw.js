@@ -1,5 +1,5 @@
 // Change the release ID whenever a file in the app shell changes.
-const CACHE_NAME='granaflow-v5.3.2-1';
+const CACHE_NAME='granaflow-v5.4.0-1';
 const CORE=['index.html','manifest.json','icon-192.png','icon-512.png',
   'css/app.css','css/finance.css',
 'css/ledger.css','vendor/dm-sans.woff2','vendor/syne.woff2',

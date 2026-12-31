@@ -57,7 +57,9 @@ async function populateCatSelect(incomeMode=false) {
   const f = incomeMode ? cats.filter(c=>c.type==='income') : cats.filter(c=>c.type!=='income');
   const el = document.getElementById('f-category');
   if(el) el.innerHTML = f.map(c=>`<option value="${escapeText(c.name)}">${escapeText(c.name)}</option>`).join('');
+  el.dated=datedCategories(f);
   categorySelect(el,f);
+  if(!incomeMode)suggestCard();
 }
 
 async function populateBenDatalist() {
@@ -150,10 +152,14 @@ async function saveTransaction(type='expense') {
   if(amount<=0){toast('Valor deve ser maior que zero.','error'); return;}
   const first=document.getElementById('card-first').value;
   const card=previewCard(true);
+  const schedule=document.getElementById('category-pending').checked&&categorySchedule(date);
   if(card&&(!first||first<date)){toast('Confira o primeiro vencimento.','error');return}
   const base={category,type,description,beneficiary,created_at:Date.now()};
   function occurrence(i){
     const at=addMo(date,i);
+    if(!card&&schedule){
+      return {notes,date:at,due_date:categoryDue(addMo(ym(schedule.first)+'-01',i),schedule.day),status:'pending'};
+    }
     if(!card)return {notes,date:at,due_date:null,status:i?'pending':'confirmed'};
     const {due,close}=invoiceFor(card,date,i,first);
     const purchase=tipoComp==='fixed'?at:date;

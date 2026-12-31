@@ -20,6 +20,48 @@ function validCard(c){
   return c&&typeof c.name==='string'&&c.name.trim().length>0&&c.name.length<=40&&!/\d{6}/.test(c.name.replace(/\D/g,''))&&
     Number.isInteger(c.day)&&c.day>=1&&c.day<=31&&Number.isInteger(c.gap)&&c.gap>=1&&c.gap<=28;
 }
+function categorySchedule(date){
+  const select=document.getElementById('f-category');
+  const day=select.dated?.find(c=>c.name===select.value)?.due_day;
+  if(!day||!date)return null;
+  const due=categoryDue(date,day);
+  return {day,first:due<date?categoryDue(addMo(date,1),day):due};
+}
+function suggestCard(){
+  document.getElementById('category-pending').checked=false;
+  const el=document.getElementById('f-card');
+  const name=document.getElementById('f-category').value;
+  const match=el.cards?.find(c=>canonical(c.name)===canonical(name));
+  el.value=match?.name||'';
+  previewCard();
+}
+async function previewLinks(cards){
+  const cats=await DB.getAll('categories'),all=await DB.getAll('transactions');
+  const host=document.getElementById('card-links');
+  host.replaceChildren();
+  for(const c of cats.filter(c=>c.type!=='income')){
+    const match=cards.find(x=>canonical(x.name)===canonical(c.name));
+    if(!match&&!c.due_day)continue;
+    const rows=all.filter(t=>t.type==='expense'&&t.category===c.name&&t.status==='pending'&&!billInfo(t));
+    const row=document.createElement('div');
+    row.className='config-row';
+    const state=match?'Vinculado · cartão dia '+match.day:'Sem cartão';
+    row.innerHTML=`<span>${escapeText(c.name)} · ${state}<small style="display:block">${c.due_day?'Categoria dia '+c.due_day+' · ':''}${rows.length} ${rows.length===1?'pendente':'pendentes'} · ${money(rows.reduce((n,t)=>n+cents(t.amount),0))}</small></span>`;
+    const btn=document.createElement('button');
+    btn.className='btn btn-secondary btn-xs';btn.type='button';
+    btn.textContent=match?'Editar':'Criar cartão';
+    btn.onclick=()=>{
+      editCard(cards.indexOf(match));
+      if(!match){
+        document.getElementById('card-name').value=c.name;
+        document.getElementById('card-day').value=c.due_day;
+      }
+      document.getElementById('card-gap').focus();
+    };
+    row.append(btn);host.append(row);
+  }
+  if(!host.children.length)host.textContent='Defina o vencimento em Categorias para começar.';
+}
 async function loadCards(){
   const cards=await DB.getSetting('cards',[]);
   const el=document.getElementById('f-card');
@@ -33,6 +75,7 @@ async function loadCards(){
       <button class="btn btn-danger btn-xs" onclick="removeCard(${i})">Remover</button></div>`).join('');
   el.cards=cards;
   previewCard(false);
+  await previewLinks(cards);
 }
 function editCard(i){
   const c=document.getElementById('f-card').cards[i];
@@ -58,6 +101,10 @@ function previewCard(manual=false){
   const el=document.getElementById('f-card'),date=document.getElementById('f-date').value;
   const card=el.cards?.find(c=>c.name===el.value);
   const due=document.getElementById('card-first');
+  const schedule=!card&&categorySchedule(date);
+  document.getElementById('category-plan').hidden=!schedule;
+  if(!schedule)document.getElementById('category-pending').checked=false;
+  document.getElementById('category-estimate').textContent=schedule?'Primeiro vencimento em '+fmtDate(schedule.first)+'. Marque para deixar o pagamento pendente.':'';
   document.getElementById('first-wrap').hidden=!card;
   if(!card||!date){due.value='';return null}
   const bill=invoiceFor(card,date,0,manual?due.value:'');

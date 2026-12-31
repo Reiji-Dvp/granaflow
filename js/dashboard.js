@@ -30,7 +30,7 @@ async function renderDashboard() {
   document.getElementById('dash-sub').textContent='Entradas e despesas confirmadas';
   drawBalance(dashYM,mTxs);
   drawRecent(mTxs,ledger,owner);
-  drawSchedule(all,dashYM);
+  drawSchedule(all,dashYM,await DB.getAll('categories'));
   await renderPaymentHistory();
   renderResumo(mTxs,ledger,'resumo-dash',dashYM);
 

@@ -1,4 +1,4 @@
-# GranaFlow 5.3.2
+# GranaFlow 5.4.0
 
 Aplicativo instalável de finanças pessoais. HTML, CSS e JavaScript, com dados locais em IndexedDB e sincronização pelo Supabase.
 

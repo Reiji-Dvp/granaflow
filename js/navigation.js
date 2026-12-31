@@ -80,6 +80,7 @@ async function setupForm() {
   await populateCatSelect(false);
   await populateBenDatalist();
   await loadCards();
+  suggestCard();
   updateInstPrev();
 }
 

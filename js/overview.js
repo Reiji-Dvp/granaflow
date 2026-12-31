@@ -79,9 +79,29 @@ function drawRecent(rows,ledger,owner){
       ${status?`<small>${status}</small>`:''}</span></button>`;
   }).join('')||'<p class="quiet">Nenhum lançamento neste filtro.</p>';
 }
-function drawSchedule(all,period){
+function datedCategories(cats){
+  return cats.filter(c=>c.type!=='income'&&Number.isInteger(+c.due_day)&&+c.due_day>=1&&+c.due_day<=31)
+    .sort((a,b)=>a.due_day-b.due_day||a.name.localeCompare(b.name));
+}
+function categoryDue(date,day){
+  return addMo(ym(date)+'-'+String(day).padStart(2,'0'),0);
+}
+function drawSchedule(all,period,categories=[]){
   const start=period+'-01',end=addMo(start,4),now=today();
-  const due=t=>t.due_date||t.date;
+  const dated=datedCategories(categories);
+  const days=new Map(dated.map(c=>[c.name,c.due_day]));
+  const due=t=>t.due_date||(days.has(t.category)?categoryDue(t.date,days.get(t.category)):t.date);
+  const candidates=all.filter(t=>t.type==='expense'&&t.status==='pending'&&(due(t)>=start||period===ym(now)));
+  const later=[];
+  for(const c of dated){
+    const rows=candidates.filter(t=>t.category===c.name).sort((a,b)=>due(a).localeCompare(due(b)));
+    if(!rows.length)later.push(`<p class="quiet">${escapeText(c.name)} · Dia ${c.due_day} · Sem pendências</p>`);
+    else if(due(rows[0])>=end){
+      const date=due(rows[0]);
+      const items=rows.filter(t=>due(t)===date);
+      later.push(`<button class="due-line" onclick="showStatement('${ym(rows[0].date)}')"><time> ${date.slice(-2)}<small>${moLabel(ym(date)).slice(0,3)}</small></time><span><b>${escapeText(c.name)}</b><small>Previsto · ${date.slice(0,4)}</small></span><strong>${money(items.reduce((n,t)=>n+cents(t.amount),0))}</strong></button>`);
+    }
+  }
   const pending=all.filter(t=>t.type==='expense'&&t.status==='pending'&&due(t)<end&&
     (due(t)>=start||period===ym(now))).sort((a,b)=>due(a).localeCompare(due(b)));
   const sum=list=>list.reduce((n,t)=>n+cents(t.amount),0);
@@ -94,16 +114,18 @@ function drawSchedule(all,period){
   const groups=new Map();
   for(const t of pending){
     const bill=billInfo(t);
-    const key=bill?JSON.stringify([bill.name,due(t)]):t.id;
+    const grouped=!bill&&days.has(t.category)&&!t.due_date;
+    const key=bill?JSON.stringify(['card',bill.name,due(t)]):grouped?JSON.stringify(['category',t.category,due(t)]):t.id;
     if(!groups.has(key))groups.set(key,{...t,amount:0});
     const row=groups.get(key);
     row.amount=(cents(row.amount)+cents(t.amount))/100;
+    if(grouped){row.count=(row.count||0)+1;row.description=t.category;row.estimated=true}
     if(bill)row.description='Fatura · '+bill.name;
   }
   const sections=new Map();
   for(const row of groups.values()){
     const d=due(row);
-    const label=d<now?'Em atraso':d===now?'Hoje':d<=localDate(week)?'Próximos 7 dias':
+    const label=period!==ym(now)?moLabel(ym(d)):d<now?'Em atraso':d===now?'Hoje':d<=localDate(week)?'Próximos 7 dias':
       ym(d)===ym(now)?'Ainda neste mês':'Próximos meses';
     if(!sections.has(label))sections.set(label,[]);
     sections.get(label).push(row);
@@ -112,7 +134,7 @@ function drawSchedule(all,period){
     const date=due(t), late=date<now;
     return `<button class="due-line" onclick="showStatement('${ym(t.date)}')" title="Abrir o extrato de ${moLabel(ym(t.date))}">
       <time class="${late?'late':''}" datetime="${date}">${date.slice(-2)}<small>${moLabel(ym(date)).slice(0,3)}</small></time>
-      <span><b>${escapeText(t.description||t.category)}</b><small>${late?'Em atraso':date===now?'Hoje':billInfo(t)?(now<billInfo(t).close?'Fatura aberta':'Fatura fechada'):t.due_date?'Vencimento':'Data prevista'}</small></span>
+      <span><b>${escapeText(t.description||t.category)}</b><small>${late?'Em atraso':date===now?'Hoje':billInfo(t)?(now<billInfo(t).close?'Fatura aberta':'Fatura fechada'):t.estimated?'Previsto · '+t.count+(t.count===1?' despesa':' despesas'):t.due_date?'Vencimento':'Data prevista'}</small></span>
       <strong>${fmtMoney(t.amount)}</strong></button>
       ${billInfo(t)?`<button class="btn btn-secondary btn-sm invoice-open" onclick="openInvoice(${t.id})">Pagar fatura integral</button>`:''}`;
   };
@@ -121,5 +143,6 @@ function drawSchedule(all,period){
     ${[...sections].map(([label,rows])=>`<details class="due-section" ${rows.length<=4||label==='Hoje'?'open':''}>
       <summary>${label} · ${money(sum(rows))}</summary>${rows.map(line).join('')}</details>`).join('')||'<p class="quiet">Sem vencimentos no período.</p>'}
     <div class="future-months"><div><span>Próximos 3 meses</span><b>${money(sum(next))}</b></div>
-    ${byMonth.map(({m,rows})=>`<button onclick="showStatement('${m}')"><span>${moLabel(m)}</span><i><i style="width:${100*sum(rows)/Math.max(1,...byMonth.map(x=>sum(x.rows)))}%"></i></i><b>${money(sum(rows))}</b></button>`).join('')}</div>`;
+    ${byMonth.map(({m,rows})=>`<button onclick="showStatement('${m}')"><span>${moLabel(m)}</span><i><i style="width:${100*sum(rows)/Math.max(1,...byMonth.map(x=>sum(x.rows)))}%"></i></i><b>${money(sum(rows))}</b></button>`).join('')}</div>
+    ${later.length?`<details open class="due-section"><summary>Demais vencimentos por categoria</summary>${later.join('')}</details>`:''}`;
 }

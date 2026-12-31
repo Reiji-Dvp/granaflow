@@ -366,7 +366,7 @@
             <label for="f-category">Categoria <span class="req">*</span></label>
             <div class="field-icon-wrap">
               <svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-              <select id="f-category" class="form-control"></select>
+              <select id="f-category" onchange="suggestCard()" class="form-control"></select>
             </div>
           </div>
           <div class="form-group">
@@ -394,6 +394,10 @@
           <div class="form-group">
             <label for="f-card">Cartão de crédito (opcional)</label>
             <select class="form-control" id="f-card" onchange="previewCard()"><option value="">Sem cartão</option></select>
+            <div id="category-plan" hidden>
+              <label><input type="checkbox" id="category-pending"> Agendar no vencimento da categoria</label>
+              <small id="category-estimate"></small>
+            </div>
             <small class="form-hint">Adicione um cartão em Configurações.</small>
           </div>
           <div id="first-wrap" hidden>
@@ -540,6 +544,10 @@
           <div class="accordion-body" id="body-cards">
             <p>Use apenas um apelido. Não informe número, código de segurança ou senha. O cadastro fica neste dispositivo.</p>
             <div id="card-list"></div>
+            <details class="due-section"><summary>Vínculos por categoria</summary>
+              <p>O mesmo nome seleciona o cartão nas novas compras. Você pode escolher outro cartão ou “Sem cartão”. Os valores abaixo são pendências sem fatura. O histórico permanece intacto.</p>
+              <div id="card-links"></div>
+            </details>
             <form onsubmit="event.preventDefault();saveCard()" class="form-grid">
               <label class="form-full">Apelido<input required class="form-control" id="card-name" maxlength="40" placeholder="Ex. Cartão pessoal"></label>
               <label>Dia de vencimento<input type="number" class="form-control" id="card-day" required min="1" max="31"></label>
